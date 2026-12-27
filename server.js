@@ -99,7 +99,14 @@ async function bowl() {
       cache = cache.filter(b => b.loop >= ended.loop);
     }
     commentate(ball).catch(console.error); // never awaited: the feed is not blocked
-  } catch (e) { console.error(e); } finally { busy = false; }
+  } catch (e) {
+    console.error(e);
+    if (e.code === '23505') { // another instance wrote this seq: reload from the database
+      const rows = (await q('select data from balls order by seq')).map(r => r.data);
+      rows.filter(b => b.seq > seq).forEach(send);
+      cache = rows; seq = rows.at(-1).seq; st = rows.at(-1).state;
+    }
+  } finally { busy = false; }
 }
 
 const app = express();
